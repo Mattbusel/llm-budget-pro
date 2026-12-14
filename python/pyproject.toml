@@ -1,0 +1,15 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "llm-budget-pro"
+version = "0.1.0"
+description = "Client for llm-budget Pro: one LLM spend cap shared by every process and team, enforced before the call, no proxy."
+requires-python = ">=3.8"
+license = { text = "MIT" }
+authors = [{ name = "Tensorust LLC" }]
+dependencies = []
+
+[project.urls]
+Homepage = "https://budget.tensorust.com"

@@ -1,0 +1,12 @@
+{
+  "name": "llm-budget-pro",
+  "version": "0.1.0",
+  "description": "Client for llm-budget Pro (https://budget.tensorust.com): one LLM spend cap shared by every process and team, enforced before the call, no proxy.",
+  "type": "module",
+  "main": "index.js",
+  "types": "index.d.ts",
+  "files": ["index.js", "index.d.ts"],
+  "license": "MIT",
+  "homepage": "https://budget.tensorust.com",
+  "engines": { "node": ">=18" }
+}
