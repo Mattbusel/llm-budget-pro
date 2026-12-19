@@ -125,6 +125,13 @@ class Ledger:
     def usage(self, month: Optional[str] = None) -> dict:
         return self._ok("GET", "/api/budget/usage" + (f"?month={month}" if month else ""))
 
+    def variance(self, month: Optional[str] = None) -> dict:
+        """Compare a UTC month (YYYY-MM) with the preceding month on Pro or Team."""
+        path = "/api/budget/usage?view=variance"
+        if month is not None:
+            path += "&month=" + urllib.request.quote(month, safe="")
+        return self._ok("GET", path)
+
 
 class Lease:
     def __init__(self, ledger: Ledger, lease_id: str, scope: str, granted_usd: float, strict: bool = False):

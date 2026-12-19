@@ -3,6 +3,15 @@ export class BudgetExhausted extends ProError { scope: string; bindingScope: str
 export interface Settled { ok: true; lease: string; scope: string; granted_usd: number; spent_usd: number; returned_usd: number; overrun_usd: number; }
 export type Tags = Record<string, string>;
 export type Period = "hour" | "day" | "week" | "month";
+export interface SpendDelta { spent_usd: number; previous_usd: number; delta_usd: number; }
+export interface VarianceReport extends SpendDelta {
+  month: string; previous_month: string; month_in_progress: boolean;
+  ledger_present: { month: boolean; previous_month: boolean };
+  scopes: Array<SpendDelta & { scope: string; calls: number; previous_calls: number }>;
+  models: Array<SpendDelta & { model: string }>;
+  tags: Array<SpendDelta & { tag: string }>;
+  note: string;
+}
 export class Ledger {
   constructor(opts?: { key?: string; url?: string });
   lease(scope: string, usd: number, opts?: { minUsd?: number; ttlSeconds?: number; requireCap?: boolean }): Promise<Lease>;
@@ -11,6 +20,7 @@ export class Ledger {
   record(scope: string, usd: number, opts?: { model?: string; tags?: Tags }): Promise<{ ok: true; scope: string; booked_usd: number }>;
   setCaps(caps: Record<string, { usd: number; period?: Period; alert_at?: number[] } | null>, webhooks?: string[]): Promise<unknown>;
   usage(month?: string): Promise<unknown>;
+  variance(month?: string): Promise<VarianceReport>;
 }
 export class Lease {
   readonly id: string; readonly scope: string; readonly grantedUsd: number;

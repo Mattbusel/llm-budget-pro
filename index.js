@@ -62,6 +62,12 @@ export class Ledger {
   record(scope, usd, opts = {}) { return this.#ok("POST", "/api/budget/record", { scope, usd, ...(opts.model ? { model: opts.model } : {}), ...(opts.tags ? { tags: opts.tags } : {}) }); }
   setCaps(caps, webhooks) { return this.#ok("PUT", "/api/budget/config", { caps, ...(webhooks ? { webhooks } : {}) }); }
   usage(month) { return this.#ok("GET", `/api/budget/usage${month ? `?month=${month}` : ""}`); }
+  /** Compare a UTC month (YYYY-MM) with the preceding month. Pro and Team only. */
+  variance(month) {
+    const query = new URLSearchParams({ view: "variance" });
+    if (month !== undefined) query.set("month", month);
+    return this.#ok("GET", "/api/budget/usage?" + query);
+  }
   /** @internal */ _settle(body) { return this.#ok("POST", "/api/budget/settle", body); }
 }
 
