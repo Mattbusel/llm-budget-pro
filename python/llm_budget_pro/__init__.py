@@ -13,7 +13,7 @@ every process, machine and team, enforced before the call, with no proxy.
 
 Leaving the ``with`` block settles the lease: what you reported with ``spent()`` is booked and
 the rest goes back to the caps. A lease that is never settled is booked in full when it
-expires. Keys and plans (including a free plan): https://budget.tensorust.com/#pricing
+expires. Keys and plans (including a free plan): https://budget.tensorust.com/api/checkout?product=budget&plan=free&channel=pypi
 """
 
 from __future__ import annotations
@@ -53,7 +53,7 @@ class Ledger:
     def __init__(self, key: Optional[str] = None, url: Optional[str] = None, timeout: float = 30.0):
         self.key = (key or os.environ.get("LLM_BUDGET_PRO_KEY", "")).strip()
         if not self.key.startswith("lbp_"):
-            raise ValueError("an llm-budget Pro key starts with lbp_live_ (set LLM_BUDGET_PRO_KEY; get one at https://budget.tensorust.com/#pricing)")
+            raise ValueError("an llm-budget Pro key starts with lbp_live_ (set LLM_BUDGET_PRO_KEY; get one at https://budget.tensorust.com/api/checkout?product=budget&plan=free&channel=pypi)")
         self.url = (url or os.environ.get("LLM_BUDGET_PRO_URL") or DEFAULT_URL).rstrip("/")
         self.timeout = timeout
 

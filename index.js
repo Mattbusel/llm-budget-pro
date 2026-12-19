@@ -29,7 +29,7 @@ export class Ledger {
   constructor(opts = {}) {
     const env = typeof process !== "undefined" ? process.env : {};
     this.key = String(opts.key ?? env.LLM_BUDGET_PRO_KEY ?? "").trim();
-    if (!this.key.startsWith("lbp_")) throw new Error("an llm-budget Pro key starts with lbp_live_ (set LLM_BUDGET_PRO_KEY; get one at https://budget.tensorust.com/#pricing)");
+    if (!this.key.startsWith("lbp_")) throw new Error("an llm-budget Pro key starts with lbp_live_ (set LLM_BUDGET_PRO_KEY; get one at https://budget.tensorust.com/api/checkout?product=budget&plan=free&channel=npm)");
     this.url = String(opts.url ?? env.LLM_BUDGET_PRO_URL ?? DEFAULT_URL).replace(/\/$/, "");
   }
   async #call(method, path, body) {
