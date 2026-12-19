@@ -1,6 +1,6 @@
 {
   "name": "llm-budget-pro",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Client for llm-budget Pro (https://budget.tensorust.com): one LLM spend cap shared by every process and team, enforced before the call, no proxy.",
   "type": "module",
   "main": "index.js",

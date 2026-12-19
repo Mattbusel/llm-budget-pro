@@ -20,3 +20,7 @@ await lease.settle(0.12);
 ```
 
 Python: `pip install git+https://github.com/Mattbusel/llm-budget-pro#subdirectory=python` and `from llm_budget_pro import Ledger`.
+
+## Require a configured cap for each worker
+
+Use Python `ledger.reserve(scope, usd)` or JavaScript `await ledger.reserve(scope, usd)` when the worker must obtain the entire estimated amount against a configured cap. These calls refuse uncapped scopes and partial grants. Settle explicitly with the actual provider spend after the call. A strict Python reservation that exits without a known spend is left outstanding and is booked in full at expiry.

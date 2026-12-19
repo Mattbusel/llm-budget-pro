@@ -20,12 +20,13 @@ from __future__ import annotations
 
 import json
 import os
+import math
 import urllib.error
 import urllib.request
 from typing import Any, Dict, Optional
 
 __all__ = ["Ledger", "Lease", "BudgetExhausted", "ProError"]
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 
 DEFAULT_URL = "https://budget.tensorust.com"
 
@@ -53,7 +54,7 @@ class Ledger:
     def __init__(self, key: Optional[str] = None, url: Optional[str] = None, timeout: float = 30.0):
         self.key = (key or os.environ.get("LLM_BUDGET_PRO_KEY", "")).strip()
         if not self.key.startswith("lbp_"):
-            raise ValueError("an llm-budget Pro key starts with lbp_live_ (set LLM_BUDGET_PRO_KEY; get one at https://budget.tensorust.com/api/checkout?product=budget&plan=free&channel=pypi)")
+            raise ValueError("Set LLM_BUDGET_PRO_KEY. Independent workers cannot see each other's local reservations; the shared ledger reserves against one configured cap before a provider call. Start free (3 cap rules): https://budget.tensorust.com/api/checkout?product=budget&plan=free&channel=pypi&context=scope-capacity ; Pro ($29/month, 25 cap rules): https://budget.tensorust.com/api/checkout?product=budget&plan=pro&channel=pypi&context=scope-capacity")
         self.url = (url or os.environ.get("LLM_BUDGET_PRO_URL") or DEFAULT_URL).rstrip("/")
         self.timeout = timeout
 
@@ -75,19 +76,31 @@ class Ledger:
             return v
         raise ProError(status, (v or {}).get("error", "request failed") if isinstance(v, dict) else "request failed")
 
-    def lease(self, scope: str, usd: float, min_usd: Optional[float] = None, ttl_seconds: Optional[int] = None) -> "Lease":
+    def lease(self, scope: str, usd: float, min_usd: Optional[float] = None, ttl_seconds: Optional[int] = None, require_cap: bool = False) -> "Lease":
         """Reserves up to ``usd`` for ``scope`` against every cap that governs it."""
         body: Dict[str, Any] = {"scope": scope, "usd": usd}
         if min_usd is not None:
             body["min_usd"] = min_usd
         if ttl_seconds is not None:
             body["ttl_seconds"] = ttl_seconds
+        if require_cap:
+            body["require_cap"] = True
         status, v = self._call("POST", "/api/budget/lease", body)
         if status == 402 and isinstance(v, dict) and "binding_scope" in v:
             raise BudgetExhausted(scope, v.get("binding_scope"), usd)
         if not 200 <= status < 300:
             raise ProError(status, (v or {}).get("error", "request failed") if isinstance(v, dict) else "request failed")
-        return Lease(self, v["lease"], scope, float(v["granted_usd"]))
+        return Lease(self, v["lease"], scope, float(v["granted_usd"]), strict=require_cap)
+
+    def reserve(self, scope: str, usd: float, ttl_seconds: Optional[int] = None) -> "Lease":
+        """Reserve the whole amount against a configured cap, refusing partial or uncapped requests."""
+        if not math.isfinite(usd) or not 0 < usd <= 100000:
+            raise ValueError("reserve a positive amount up to $100,000")
+        amount = math.ceil(usd * 1e6) / 1e6
+        lease = self.lease(scope, amount, min_usd=amount, ttl_seconds=ttl_seconds, require_cap=True)
+        if not math.isfinite(lease.granted_usd) or lease.granted_usd < amount:
+            raise ProError(0, "ledger returned less than the required reservation; do not spend")
+        return lease
 
     def check(self, scope: str) -> dict:
         """Remaining dollars in every cap that governs ``scope`` (reserves nothing)."""
@@ -114,11 +127,13 @@ class Ledger:
 
 
 class Lease:
-    def __init__(self, ledger: Ledger, lease_id: str, scope: str, granted_usd: float):
+    def __init__(self, ledger: Ledger, lease_id: str, scope: str, granted_usd: float, strict: bool = False):
         self.ledger = ledger
         self.id = lease_id
         self.scope = scope
         self.granted_usd = granted_usd
+        self._strict = strict
+        self._reported = False
         self._spent = 0.0
         self._model: Optional[str] = None
         self._tags: Optional[Dict[str, str]] = None
@@ -126,14 +141,20 @@ class Lease:
 
     def spent(self, usd: float, model: Optional[str] = None, tags: Optional[Dict[str, str]] = None) -> None:
         """Adds to what this lease has cost so far (booked when the lease is settled)."""
+        if self._strict and (not math.isfinite(usd) or usd < 0):
+            raise ValueError("actual spend must be finite and non-negative")
         self._spent += max(0.0, float(usd))
+        self._reported = True
         self._model = model or self._model
         self._tags = tags or self._tags
 
     def settle(self, spent_usd: Optional[float] = None, model: Optional[str] = None, tags: Optional[Dict[str, str]] = None) -> dict:
         if self.settled is not None:
             return self.settled
-        body: Dict[str, Any] = {"lease": self.id, "spent_usd": self._spent if spent_usd is None else spent_usd}
+        actual = self._spent if spent_usd is None else spent_usd
+        if self._strict and ((spent_usd is None and not self._reported) or not math.isfinite(actual) or actual < 0):
+            raise ValueError("report explicit actual spend before settling a strict reservation")
+        body: Dict[str, Any] = {"lease": self.id, "spent_usd": actual}
         if model or self._model:
             body["model"] = model or self._model
         if tags or self._tags:
@@ -145,4 +166,6 @@ class Lease:
         return self
 
     def __exit__(self, *exc: Any) -> None:
+        if self._strict and (exc[0] is not None or not self._reported):
+            return
         self.settle()
